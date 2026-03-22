@@ -1,0 +1,12 @@
+# Docker Compose 内运行时的覆盖项（SPRING_PROFILES_ACTIVE=docker）
+spring:
+  datasource:
+    url: jdbc:h2:file:/app/data/rag-metadata;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+
+rag:
+  ollama:
+    # 容器内访问宿主机 Ollama（macOS / Windows / 新版 Linux Docker）
+    base-url: http://host.docker.internal:11434
+  milvus:
+    # 与 docker-compose 中的 Milvus 服务名一致
+    host: standalone

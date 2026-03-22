@@ -1,0 +1,15 @@
+/target/
+/rag-app/target/
+/rag-module-common/target/
+/rag-module-milvus/target/
+/rag-module-ollama/target/
+/rag-module-chat-memory-jpa/target/
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+/data/
+*.log
+/rag-web-ui/node_modules/
+/rag-web-ui/dist/
+/.tools/

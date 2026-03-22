@@ -1,0 +1,12 @@
+**/target/
+**/node_modules/
+**/dist/
+.git
+.idea
+.vscode
+*.iml
+.DS_Store
+/data/
+*.log
+rag-web-ui/node_modules
+rag-web-ui/dist

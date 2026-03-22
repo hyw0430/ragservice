@@ -1,0 +1,83 @@
+# =============================================================================
+# 单机企业级 RAG — MacBook Pro（Apple Silicon）+ 本地 Ollama + Milvus（Docker）
+# =============================================================================
+# 虚拟线程：高并发阻塞 I/O（Ollama HTTP、Milvus、gRPC、文件解析）时更省平台线程
+spring:
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:h2:file:./data/rag-metadata;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+server:
+  port: 8080
+
+# -----------------------------------------------------------------------------
+# RAG 业务配置（本地推理 + 向量库）
+# -----------------------------------------------------------------------------
+rag:
+  ollama:
+    # Ollama 默认监听；Metal 加速在 Ollama 进程侧启用（macOS 上通常自动使用 GPU/ANE）
+    base-url: http://127.0.0.1:11434
+    # 推理：高参数模型（名称以你 `ollama list` 为准；示例为 70B 级别）
+    chat-model: llama3.1:70b
+    # 备用/可切换为其它大模型，例如：llama3.3:70b、或你本机已拉取的 30B 档模型
+    chat-model-fallback: llama3.1:8b
+    request-timeout-seconds: 600
+    # 向量：bge-m3（请在 Ollama 中 pull；维度需与 milvus.dimension 一致）
+    embedding-model: bge-m3
+    embedding-request-timeout-seconds: 120
+    # 并发上限（与虚拟线程配合：限制同时打到 Ollama 的请求数）
+    max-concurrent-requests: 32
+    # Resilience4j 令牌桶限流（保护本地推理不被突发打满）
+    rate-limit:
+      enabled: true
+      limit-for-period: 20
+      period-millis: 1000
+
+  milvus:
+    enabled: true
+    # Docker Compose 暴露的 gRPC 端口；若使用 Milvus Lite（Python 侧）或其它部署，请改 host/port
+    host: 127.0.0.1
+    port: 19530
+    # 启动阶段等待 Milvus gRPC 就绪（Docker 拉起较慢时避免应用先失败）
+    startup-wait-seconds: 120
+    startup-retry-interval-millis: 500
+    username: ""
+    password: ""
+    collection-name: rag_chunks
+    # bge-m3 常见维度为 1024；若你本地模型输出维度不同，请同步修改并重建集合
+    dimension: 1024
+    index-type: FLAT
+    metric-type: COSINE
+    auto-flush-on-insert: true
+
+  chat-memory:
+    max-messages: 30
+
+  chunking:
+    # 重叠窗口分片：maxSegmentSizeInChars / maxOverlapSizeInChars（LangChain4j DocumentSplitters.recursive）
+    max-segment-chars: 1200
+    max-overlap-chars: 200
+    # 并行入库：单文档切片批大小（越大越吃内存；128GB 可适当调大）
+    embedding-batch-size: 64
+
+logging:
+  level:
+    root: INFO
+    com.enterprise.rag: DEBUG
+    dev.langchain4j: INFO
