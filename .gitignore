@@ -13,3 +13,6 @@
 /rag-web-ui/node_modules/
 /rag-web-ui/dist/
 /.tools/
+.env
+.env.*
+!.env.example

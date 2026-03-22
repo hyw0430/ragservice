@@ -76,6 +76,20 @@ rag:
     # 并行入库：单文档切片批大小（越大越吃内存；128GB 可适当调大）
     embedding-batch-size: 64
 
+  security:
+    # 生产环境务必通过环境变量 RAG_SECURITY_JWTSECRET 覆盖（≥32 字符）
+    jwt-secret: ${RAG_SECURITY_JWT_SECRET:dev-only-change-me-change-me-change-me-change-me}
+    jwt-expiration-minutes: 120
+    allow-registration: true
+    bootstrap:
+      enabled: true
+      username: admin
+      password: ChangeMe123!
+    http-rate-limit:
+      enabled: true
+      authenticated-per-minute: 120
+      anonymous-per-minute: 30
+
 logging:
   level:
     root: INFO

@@ -68,6 +68,8 @@ services:
     container_name: rag-api
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # 生产环境务必通过宿主机环境变量覆盖（≥32 字符）
+      RAG_SECURITY_JWT_SECRET: ${RAG_SECURITY_JWT_SECRET:-docker-dev-only-change-me-min-32-chars!!}
     volumes:
       - rag_api_data:/app/data
       # 可选：将宿主机目录挂入容器，供「文档入库」使用容器内路径，例如 /data/docs

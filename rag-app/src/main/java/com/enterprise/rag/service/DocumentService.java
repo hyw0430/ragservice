@@ -6,7 +6,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * 文档解析与分片：支持 PDF / Markdown，并采用重叠窗口切片策略。
+ * 文档解析与分片：通过 Apache Tika 支持 PDF、Office（Word/Excel/PPT 等）、HTML、文本、CSV 等主流格式；
+ * 图片无文本层时需 OCR（另行扩展）。采用重叠窗口切片策略。
  */
 public interface DocumentService {
 

@@ -1,10 +1,83 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { message } from "ant-design-vue";
-import { chat, ingestDocument } from "./api/client";
+import {
+  chat,
+  getStoredToken,
+  ingestDocument,
+  login,
+  logout,
+  register,
+} from "./api/client";
+
+const authed = ref(!!getStoredToken());
+const authTab = ref<"login" | "register">("login");
+const loginUser = ref("");
+const loginPass = ref("");
+const regUser = ref("");
+const regPass = ref("");
+const authLoading = ref(false);
+
+function syncAuth() {
+  authed.value = !!getStoredToken();
+}
+
+function onAuthExpired() {
+  authed.value = false;
+  message.warning("登录已失效，请重新登录");
+}
+
+onMounted(() => {
+  window.addEventListener("rag-auth-expired", onAuthExpired);
+});
+onUnmounted(() => {
+  window.removeEventListener("rag-auth-expired", onAuthExpired);
+});
+
+async function onLogin() {
+  if (!loginUser.value.trim() || !loginPass.value) {
+    message.warning("请输入用户名和密码");
+    return;
+  }
+  authLoading.value = true;
+  try {
+    await login(loginUser.value.trim(), loginPass.value);
+    syncAuth();
+    message.success("登录成功");
+    loginPass.value = "";
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : "登录失败");
+  } finally {
+    authLoading.value = false;
+  }
+}
+
+async function onRegister() {
+  if (!regUser.value.trim() || !regPass.value) {
+    message.warning("请输入用户名和密码");
+    return;
+  }
+  authLoading.value = true;
+  try {
+    await register(regUser.value.trim(), regPass.value);
+    message.success("注册成功，请登录");
+    authTab.value = "login";
+    loginUser.value = regUser.value.trim();
+    regPass.value = "";
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : "注册失败");
+  } finally {
+    authLoading.value = false;
+  }
+}
+
+function onLogout() {
+  logout();
+  syncAuth();
+  message.info("已退出");
+}
 
 const activeKey = ref("chat");
-
 const conversationId = ref(`conv-${Date.now()}`);
 const userMessage = ref("");
 const answer = ref("");
@@ -57,10 +130,55 @@ async function onIngest() {
 <template>
   <a-layout class="layout">
     <a-layout-header class="header">
-      <div class="brand">企业私有 RAG</div>
-      <div class="sub">调用后端 API：对话检索与文档入库</div>
+      <div class="header-row">
+        <div>
+          <div class="brand">企业私有 RAG</div>
+          <div class="sub">对话检索 · 文档入库（需登录）</div>
+        </div>
+        <a-button v-if="authed" type="default" ghost @click="onLogout">退出</a-button>
+      </div>
     </a-layout-header>
-    <a-layout-content class="content">
+
+    <a-layout-content v-if="!authed" class="content auth-wrap">
+      <a-card title="登录 / 注册" class="auth-card" :bordered="false">
+        <a-tabs v-model:activeKey="authTab">
+          <a-tab-pane key="login" tab="登录">
+            <a-form layout="vertical" @finish="onLogin">
+              <a-form-item label="用户名">
+                <a-input v-model:value="loginUser" autocomplete="username" />
+              </a-form-item>
+              <a-form-item label="密码">
+                <a-input-password v-model:value="loginPass" autocomplete="current-password" />
+              </a-form-item>
+              <a-button type="primary" html-type="submit" :loading="authLoading" block>
+                登录
+              </a-button>
+            </a-form>
+          </a-tab-pane>
+          <a-tab-pane key="register" tab="注册">
+            <a-alert
+              type="info"
+              show-icon
+              message="密码至少 8 位；生产环境可关闭自助注册"
+              style="margin-bottom: 12px"
+            />
+            <a-form layout="vertical" @finish="onRegister">
+              <a-form-item label="用户名">
+                <a-input v-model:value="regUser" autocomplete="username" />
+              </a-form-item>
+              <a-form-item label="密码">
+                <a-input-password v-model:value="regPass" autocomplete="new-password" />
+              </a-form-item>
+              <a-button type="primary" html-type="submit" :loading="authLoading" block>
+                注册
+              </a-button>
+            </a-form>
+          </a-tab-pane>
+        </a-tabs>
+      </a-card>
+    </a-layout-content>
+
+    <a-layout-content v-else class="content">
       <a-card title="控制台" :bordered="false">
         <a-tabs v-model:activeKey="activeKey">
           <a-tab-pane key="chat" tab="对话（RAG）">
@@ -92,14 +210,14 @@ async function onIngest() {
               type="info"
               show-icon
               message="路径说明"
-              description="此处为后端进程可见的绝对路径。若后端运行在 Docker 内，请填写容器内已挂载目录下的路径（见部署文档）。"
+              description="后端使用 Apache Tika 解析 PDF、Word、Excel、PPT、HTML、文本等；纯图片需 OCR 另行配置。请填写服务器可访问的绝对路径。"
               style="margin-bottom: 16px"
             />
             <a-form layout="vertical">
-              <a-form-item label="文件或目录绝对路径">
+              <a-form-item label="文件绝对路径">
                 <a-input
                   v-model:value="absolutePath"
-                  placeholder="/path/to/file-or-dir"
+                  placeholder="/path/to/file.pdf"
                 />
               </a-form-item>
               <a-form-item>
@@ -120,6 +238,7 @@ async function onIngest() {
         </a-tabs>
       </a-card>
     </a-layout-content>
+
     <a-layout-footer class="footer">enterprise-private-rag · 仅内网使用</a-layout-footer>
   </a-layout>
 </template>
@@ -127,16 +246,20 @@ async function onIngest() {
 <style scoped>
 .layout {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: #f0f2f5;
 }
 .header {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   padding: 16px 24px;
   height: auto;
-  background: #001529;
+  background: linear-gradient(90deg, #001529 0%, #003a70 100%);
   color: #fff;
+}
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 960px;
+  margin: 0 auto;
 }
 .brand {
   font-size: 18px;
@@ -144,7 +267,7 @@ async function onIngest() {
 }
 .sub {
   font-size: 13px;
-  opacity: 0.85;
+  opacity: 0.88;
   margin-top: 4px;
 }
 .content {
@@ -152,6 +275,16 @@ async function onIngest() {
   max-width: 960px;
   margin: 0 auto;
   width: 100%;
+}
+.auth-wrap {
+  display: flex;
+  justify-content: center;
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 .footer {
   text-align: center;

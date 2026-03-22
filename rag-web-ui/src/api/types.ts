@@ -17,3 +17,9 @@ export interface IngestionResult {
   recordId: number;
   chunkCount: number;
 }
+
+export interface TokenResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresInSeconds: number;
+}
